@@ -40,22 +40,34 @@ class IO_HEIF_HEVC {
         */
         return $mdatData;
     }
-    function getISPE() {
+    private function requireSPS() {
         $sps = $this->hevc->getNALByType(33); // SPS_NUT
+        if (! isset($sps->unit)) {
+            throw new Exception("missing HEVC parameter set: SPS");
+        }
+        return $sps->unit;
+    }
+    function getISPE() {
+        $sps = $this->requireSPS();
         return ["type" => "ispe", "version" => 0, "flags" => 0,
-                "width" => $sps->unit->pic_width_in_luma_samples,
-                "height" => $sps->unit->pic_height_in_luma_samples ];
+                "width" => $sps->pic_width_in_luma_samples,
+                "height" => $sps->pic_height_in_luma_samples ];
     }
     function getPASP() {
         return ["type" => "pasp",
                 "hspace" => 1, "vspace" => 1]; // XXX
     }
     function getHEVCConfig() {
-        $sps = $this->hevc->getNALByType(33); // SPS_NUT
+        $sps_unit = $this->requireSPS();
         $vpsData = $this->hevc->getNALRawDataByType(32); // VPS_NUT (RawData)
         $spsData = $this->hevc->getNALRawDataByType(33); // SPS_NUT (RawData)
         $ppsData = $this->hevc->getNALRawDataByType(34); // PPS_NUT (RawData)
-        $sps_unit = $sps->unit;
+        if (is_null($vpsData)) {
+            throw new Exception("missing HEVC parameter set: VPS");
+        }
+        if (is_null($ppsData)) {
+            throw new Exception("missing HEVC parameter set: PPS");
+        }
         $profile_tier_level = $sps_unit->profile_tier_level;
         $bit_hevc = new IO_HEVC_Bit();
         $bit_hevc->input($spsData);

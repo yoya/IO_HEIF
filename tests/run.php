@@ -458,6 +458,17 @@ $out = fromHEVC($data);
 check('fromHEVC IDR_N_LP item data', [1 => pack('N', 10)."\x28\x01IDR-N-LP"], itemData($out));
 check('fromHEVC IDR_N_LP toHEVC', bin2hex("\0\0\0\1$vps\0\0\0\1$sps\0\0\0\1$pps\0\0\0\1\x28\x01IDR-N-LP"),
       bin2hex(toHEVC($out, ['ItemID' => 1])));
+// Removing a parameter set must not produce a HEIC with an empty hvcC entry.
+foreach (['VPS', 'SPS', 'PPS'] as $index => $name) {
+    $nals = $tinyNALs;
+    unset($nals[$index]);
+    $data = "\0\0\0\1".implode("\0\0\0\1", $nals);
+    list($result, $warnings) = withWarnings(function() use ($data) {
+        return exceptionOf(function() use ($data) { fromHEVC($data); });
+    });
+    check("fromHEVC missing $name", ["Exception: missing HEVC parameter set: $name", []],
+          [$result, $warnings]);
+}
 // no IDR picture
 $data = "\0\0\0\1$vps\0\0\0\1$sps\0\0\0\1$pps";
 check('fromHEVC no IDR', 'Exception: getMDATdata: IDR_W_RADL and IDR_N_LP are missing', exceptionOf(function() use ($data) {
