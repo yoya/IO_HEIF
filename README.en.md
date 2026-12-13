@@ -51,6 +51,7 @@ Warning:
 
 Without an item, it lists the items. With an item ID (`-i <item_id>`) or a role (`-r`), it writes that item as an HEVC byte stream (the VPS/SPS/PPS of hvcC and the mdat data).
 `-r` accepts `master` (`primary`, `pitm`), `thumbnail` (`thmb`) and `aux` (`auxl`, `auxiliary`; give the auxC type with `-u <urn>`).
+If extraction fails, the command leaves standard output empty, writes the error to standard error and exits with status 1.
 
 ```
 % php vendor/yoya/io_heif/sample/heiftohevc.php -f output.heic
@@ -99,8 +100,9 @@ file_put_contents('output.hevc', ob_get_clean());
 
 - `fromHEVC()`: puts the NAL unit of the first IDR picture (IDR_W_RADL, or IDR_N_LP if none) into mdat with a length prefix,
   and builds ftyp (heic) and meta (hdlr, pitm, iloc, iinf, iprp). The properties are ispe (picture size from the SPS), pasp (fixed 1:1) and hvcC (VPS/SPS/PPS).
+- `getHEVC($opts)` returns the same stream as a string.
 - `toHEVC()`: writes the NAL units of the item's hvcC (VPS/SPS/PPS etc., in array order) and the NAL units of the data joined from all iloc extents,
-  each with the start code `00 00 00 01`. The NAL unit lengths in the data are read as 4 bytes.
+  each with the start code `00 00 00 01`. Lengths occupy 1, 2 or 4 bytes according to hvcC. File offsets and idat-relative offsets are supported. Invalid extents or truncated NAL units raise an exception before output.
 
 # Features
 
@@ -118,7 +120,6 @@ file_put_contents('output.hevc', ob_get_clean());
 - The limitations of IO_ISOBMFF apply as they are (see "Known limitations" in the IO_ISOBMFF README).
 - `fromHEVC()` uses only one NAL unit, the first IDR one. Pictures split into several slices, SEI and so on are not included.
 - `toHEVC()` can extract only items that have an hvcC. Derived image items such as grid cannot be extracted (specify the original tile items).
-- `toHEVC()` writes to standard output instead of returning the result.
 
 # Test
 

@@ -34,7 +34,7 @@ $heif = new IO_HEIF();
 try {
     $heif->parse($heifdata);
     if (isset($opts['ItemID']) || isset($opts['RoleType'])) {
-        echo $heif->toHEVC($opts);
+        $heif->toHEVC($opts);
     } else {
         $heif->analyze();
         foreach ($heif->itemTree as $itemID => $item) {
@@ -63,9 +63,7 @@ try {
         }
     }
 } catch (Exception $e) {
-    echo "ERROR: heiftohevc: $filename:".PHP_EOL;
-    echo $e->getMessage()." file:".$e->getFile()." line:".$e->getLine().PHP_EOL;
-    echo $e->getTraceAsString().PHP_EOL;
+    fprintf(STDERR, "ERROR: heiftohevc: %s: %s\n", $filename, $e->getMessage());
     exit (1);
 }
 

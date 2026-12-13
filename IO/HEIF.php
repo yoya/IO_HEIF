@@ -84,8 +84,19 @@ class IO_HEIF extends IO_ISOBMFF {
         $meta = ["type" => "meta", "version" => 0, "flags" => 0,
                  "boxList" => [$hdlr, $pitm, $iloc, $iinf, $iprp] ];
         $this->boxTree = [$ftyp, $mdat, $meta];
+        $this->_isobmffData = null;
+        // Also support older IO_ISOBMFF releases without invalidateBoxCaches().
+        $this->cacheItemBoxesByItemIDTable = null;
+        $this->cachePropBoxByPropIndexTable = null;
+        $this->propTree = null;
+        $this->itemTree = null;
     }
     function toHEVC($opts = array()) {
+        echo $this->getHEVC($opts);
+    }
+
+    // Assemble the complete stream before writing anything to stdout.
+    function getHEVC($opts = array()) {
         $buildInfo = $this->getHEVCBuildInfo($this->boxTree);
         $itemID = null;
         if (isset($opts["ItemID"])) {
@@ -96,6 +107,9 @@ class IO_HEIF extends IO_ISOBMFF {
             case "primary":
             case "pitm":
                 $pitmArr = $this->getBoxesByTypes(["pitm"]);
+                if (count($pitmArr) != 1) {
+                    throw new Exception("toHEVC: expected one primary item");
+                }
                 $itemID = $pitmArr[0]["itemID"];
                 break;
             case "thumbnail":
@@ -131,33 +145,82 @@ class IO_HEIF extends IO_ISOBMFF {
         if (is_null($itemID)) {
             throw new Exception("toHEVC: can't found itemID");
         }
+        if (! isset($buildInfo["iloc"][$itemID], $buildInfo["hvcC"][$itemID])) {
+            throw new Exception("toHEVC: item $itemID needs both iloc and hvcC");
+        }
         $loc = $buildInfo["iloc"][$itemID];
         $hvcC = $buildInfo["hvcC"][$itemID];
+        $result = "";
         foreach ($hvcC["nals"] as $nal) {
-            echo "\0\0\0\1".$nal;
+            $result .= "\0\0\0\1".$nal;
+        }
+        $source = $this->_isobmffData;
+        $base = 0;
+        if (! empty($loc["dataReferenceIndex"])) {
+            throw new Exception("toHEVC: external data reference");
+        }
+        if (! empty($loc["constructionMethod"])) {
+            $idat = $this->getBoxesByTypes(["idat"]);
+            if (($loc["constructionMethod"] != 1) || (count($idat) != 1)) {
+                throw new Exception("toHEVC: unsupported item location");
+            }
+            $header = empty($idat[0]["_largesize"]) ? 8 : 16;
+            $base = $idat[0]["_offset"] + $header;
+            $size = $idat[0]["_length"] - $header;
+        } else {
+            if (is_null($source)) {
+                // fromHEVC() constructs a single in-memory mdat with offset zero.
+                $mdat = $this->getBoxesByTypes(["mdat"]);
+                if (! isset($mdat[0]["data"])) {
+                    throw new Exception("toHEVC: missing media data");
+                }
+                $source = $mdat[0]["data"];
+            }
+            $size = strlen($source);
         }
         $data = "";
         foreach ($loc["extents"] as $extent) {
-            $data .= substr($this->_isobmffData, $extent[0], $extent[1]);
+            list($offset, $length) = $extent;
+            if (($offset < 0) || ($length < 0) || ($offset > $size) || ($length > $size - $offset)) {
+                throw new Exception("toHEVC: extent outside item data");
+            }
+            $data .= substr($source, $base + $offset, $length);
+        }
+        $width = isset($hvcC["lengthSize"]) ? $hvcC["lengthSize"] : 4;
+        if (($width == 3) || ($data === "")) {
+            throw new Exception("toHEVC: invalid NAL length size or empty item");
         }
         $mdatBit = new IO_Bit();
         $mdatBit->input($data);
-        while ($mdatBit->hasNextData(4)) {
-            $len = $mdatBit->getUI32BE();
-            if ($mdatBit->hasNextData($len)) {
-                echo "\0\0\0\1".$mdatBit->getData($len);
-            } else {
-                // throw new Exception("toHEVC: imcomplete media data");
+        while ($mdatBit->hasNextData()) {
+            if (! $mdatBit->hasNextData($width)) {
+                throw new Exception("toHEVC: incomplete NAL length");
             }
+            $len = $mdatBit->getUIBits(8 * $width);
+            if (($len < 2) || ! $mdatBit->hasNextData($len)) {
+                throw new Exception("toHEVC: invalid NAL length");
+            }
+            $result .= "\0\0\0\1".$mdatBit->getData($len);
         }
+        return $result;
     }
+
     function getHEVCBuildInfo($boxList) {
         $buildInfo = $this->getHEVCBuildInfoBoxList($boxList);
+        if (! isset($buildInfo["ipco"], $buildInfo["ipma"])) {
+            throw new Exception("toHEVC: missing item properties");
+        }
         $ipco = $buildInfo["ipco"];
         $hvcCBoxes = [];
         $auxCBoxes = [];
         foreach ($buildInfo["ipma"] as $itemID => $propIndices) {
             foreach ($propIndices as $index) {
+                if ($index == 0) {
+                    continue;
+                }
+                if (! isset($ipco[$index])) {
+                    throw new Exception("toHEVC: missing property $index");
+                }
                 $box = $ipco[$index];
                 switch ($box["type"]) {
                 case "hvcC":
@@ -202,6 +265,10 @@ class IO_HEIF extends IO_ISOBMFF {
                     $prop = ["type" => $type, "nals" => $nalArray,
                              "profile" => $propBox["profileIdc"],
                              "chrome" => $propBox["chromaFormat"]];
+                    // Preserve the public build-info shape for the usual 4-byte length.
+                    if (isset($propBox["lengthSizeMinusOne"]) && ($propBox["lengthSizeMinusOne"] != 3)) {
+                        $prop["lengthSize"] = 1 + $propBox["lengthSizeMinusOne"];
+                    }
                     break;
                 case "ispe":
                     $prop = ["type" => $type,
@@ -245,7 +312,13 @@ class IO_HEIF extends IO_ISOBMFF {
                     $extents[] = array($baseOffset + $extent["extentOffset"],
                                        $extent["extentLength"]);
                 }
-                $itemArray[$item["itemID"]] = array("extents" => $extents);
+                $loc = array("extents" => $extents);
+                foreach (["constructionMethod", "dataReferenceIndex"] as $key) {
+                    if (! empty($item[$key])) {
+                        $loc[$key] = $item[$key];
+                    }
+                }
+                $itemArray[$item["itemID"]] = $loc;
             }
             $buildInfo += array("iloc" => $itemArray);
             break;

@@ -48,10 +48,10 @@ function ilocBox($version, $sizes, $items) {
         }
         $p .= pack('n', $dataRef).beN($baseOffset, $baseOffsetSize).pack('n', count($extents));
         foreach ($extents as $extent) {
-            $p .= beN($extent[0], $offsetSize);
             if ($version >= 1) {
                 $p .= beN($extent[1], $indexSize);
             }
+            $p .= beN($extent[0], $offsetSize);
             $p .= beN($extent[2], $lengthSize);
         }
     }
