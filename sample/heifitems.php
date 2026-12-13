@@ -44,14 +44,16 @@ try {
 
 $itemBoxes = $heif->getItemBoxesByItemID($itemID);
 
-foreach ($itemBoxes as $box) {
+foreach ((array)$itemBoxes as $box) {
     if ($opts['typeonly']) {
         $itemIDs = $heif->getItemIDs($box);
         $type = $box["type"];
         echo $type;
         switch ($type) {
         case "infe":
-            echo "  type:".$box["itemType"];
+            if (isset($box["itemType"])) {
+                echo "  type:".$box["itemType"];
+            }
             break;
         case "auxl":
             $ItemID = $itemIDs[0];

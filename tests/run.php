@@ -706,5 +706,43 @@ foreach (['heifdump.php', 'heiftree.php', 'heifitems.php', 'heifprops.php', 'hei
 list($code, $out, $errors) = sampleRun('heiffromhevc.php', ['-f', "$dataDir/truncated.heic"]);
 check('heiffromhevc.php not HEVC', [1, [], 0], [$code, $errors, strpos($out, 'ERROR: ')]);
 
+list($code, $out, $errors) = sampleRun('heifprops.php', ['-f', "$dataDir/single.heic", '-i', '2', '-t']);
+check('select property 2', [0, "ispe  index:2\n", []], [$code, $out, $errors]);
+
+$paramSets = "\0\0\0\1\x40\x01VPS"."\0\0\0\1\x42\x01SPS"."\0\0\0\1\x44\x01PPS";
+foreach ([1, 2, 4] as $width) {
+    $config = hvcCBox($vpsSpsPps);
+    $config[8 + 21] = chr(0x0c | ($width - 1));
+    $payload = substr(pack('N', 4), -$width)."ABCD".substr(pack('N', 2), -$width)."EF";
+    $data = makeHEIF([1], function($s) use ($payload) {
+        return ilocBox([[1, [[$s, strlen($payload)]]]]);
+    }, $payload, $config);
+    check("NAL width $width", $paramSets."\0\0\0\1ABCD\0\0\0\1EF", toHEVC($data, ['ItemID' => 1]));
+}
+$heif = parseHEIF(file_get_contents("$dataDir/single.heic"));
+check('return Annex B bytes', $tiny, $heif->getHEVC(['ItemID' => 1]));
+$heif->fromHEVC($tiny);
+check('extract directly after fromHEVC', $tiny, $heif->getHEVC(['ItemID' => 1]));
+$iloc = fullbox('iloc', 1, 0, "\x44\x00".pack('nnnnnNN', 1, 1, 1, 0, 1, 2, 8));
+$data = makeHEIF([1], function($s) use ($iloc) { return $iloc; }, '', hvcCBox($vpsSpsPps),
+                 box('idat', "XX".pack('N', 4).'DATA'));
+check('idat-relative NAL', $paramSets."\0\0\0\1DATA", toHEVC($data, ['ItemID' => 1]));
+foreach ([["\0\0", 2, 'incomplete NAL length'], [pack('N', 6).'AB', 6, 'invalid NAL length'],
+          ['abc', 4, 'extent outside item data']] as $case) {
+    list($payload, $size, $error) = $case;
+    $data = makeHEIF([1], function($s) use ($size) {
+        return ilocBox([[1, [[$s, $size]]]]);
+    }, $payload, hvcCBox($vpsSpsPps));
+    $heif = parseHEIF($data);
+    ob_start();
+    $message = null;
+    try {
+        $heif->toHEVC(['ItemID' => 1]);
+    } catch (Exception $e) {
+        $message = $e->getMessage();
+    }
+    check("reject $error before output", ["toHEVC: $error", ''], [$message, ob_get_clean()]);
+}
+
 echo "passed: $passed, failed: $failed".PHP_EOL;
 exit($failed ? 1 : 0);

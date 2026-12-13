@@ -101,8 +101,9 @@ file_put_contents('output.hevc', ob_get_clean());
 
 - `fromHEVC()`: 最初の IDR ピクチャ (IDR_W_RADL、無ければ IDR_N_LP) の NAL ユニットを長さ付きにして mdat に入れ、
   ftyp (heic)、meta (hdlr, pitm, iloc, iinf, iprp) を組み立てる。property は ispe (SPS の画像サイズ)、pasp (1:1 固定)、hvcC (VPS/SPS/PPS)。
+- `getHEVC($opts)` は同じ内容を文字列で返す。
 - `toHEVC()`: item の hvcC の NAL ユニット (VPS/SPS/PPS など、配列の順) と、iloc の全 extent をつないだデータの NAL ユニットを、
-  それぞれ開始コード `00 00 00 01` を付けて出す。データの NAL ユニットの長さは 4 バイトとして読む。
+  それぞれ開始コード `00 00 00 01` を付けて出す。長さ欄は hvcC の `lengthSizeMinusOne` に従い 1、2、4 バイトで読む。ファイル内の直接参照と idat 相対参照に対応。範囲外の extent や途中で切れた NAL は出力前に例外になる。
 
 # 機能
 
@@ -120,7 +121,6 @@ file_put_contents('output.hevc', ob_get_clean());
 - IO_ISOBMFF の制限をそのまま受け継ぐ (IO_ISOBMFF の README の「既知の制限」を参照)。
 - `fromHEVC()` は最初の IDR の NAL ユニット 1 つだけを使う。複数のスライスに分かれたピクチャや、SEI などは入らない。
 - `toHEVC()` は hvcC を持つ item だけを取り出せる。grid などの派生画像の item は取り出せない (元のタイルの item を指定する)。
-- `toHEVC()` は結果を返さずに標準出力に書く。
 
 # Test
 
@@ -137,6 +137,6 @@ file_put_contents('output.hevc', ob_get_clean());
 
 ## IO_Bit の利用箇所
 
-box の処理に加え、`toHEVC()` では `IO_Bit::getUI32BE()` で `mdat` 内の NAL ユニットの長さを読み取ります。
+box の処理は IO_ISOBMFF が担当します。`getHEVC()` では `IO_Bit::getUIBits()` で各 NAL ユニットの長さを読み取ります。`toHEVC()` はこの結果を標準出力に書きます。
 
 [IO_Bit Wiki](https://github.com/yoya/IO_Bit/wiki)
