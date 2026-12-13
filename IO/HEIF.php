@@ -1,7 +1,7 @@
 <?php
 
 /*
-  IO_HEIF class - v4.1
+  IO_HEIF class - v4.2
   (c) 2017/07/26 yoya@awm.jp
   ref) https://mpeg.chiariglione.org/standards/mpeg-h/image-file-format
  */
