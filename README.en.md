@@ -23,6 +23,7 @@ MIT License
 - heiffromhevc.php (HEVC to HEIC)
 
 Makes a single-image HEIC from the first IDR picture of an HEVC byte stream (Annex B format).
+The command reserves standard output for HEIC data. On conversion failure it writes a diagnostic to standard error and exits with status 1.
 
 ```
 % php vendor/yoya/io_heif/sample/heiffromhevc.php -f input.hevc > output.heic

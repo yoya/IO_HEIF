@@ -25,6 +25,7 @@ MIT License
 - heiffromhevc.php (HEVC → HEIC)
 
 HEVC のバイトストリーム (Annex B 形式) の最初の IDR ピクチャから、1 枚の画像の HEIC を作ります。
+変換に失敗した場合は、標準エラーに原因を出して終了コード 1 を返します。標準出力は HEIC データ専用です。
 
 ```
 % php vendor/yoya/io_heif/sample/heiffromhevc.php -f input.hevc > output.heic
