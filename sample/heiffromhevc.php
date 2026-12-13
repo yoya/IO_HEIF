@@ -20,11 +20,8 @@ $hevcdata = file_get_contents($filename);
 $heif = new IO_HEIF();
 try {
     $heif->fromHEVC($hevcdata);
+    echo $heif->build();
 } catch (Exception $e) {
-    echo "ERROR: heifdump: $filename:".PHP_EOL;
-    echo $e->getMessage()." file:".$e->getFile()." line:".$e->getLine().PHP_EOL;
-    echo $e->getTraceAsString().PHP_EOL;
+    fprintf(STDERR, "ERROR: heiffromhevc: %s: %s\n", $filename, $e->getMessage());
     exit (1);
 }
-
-echo $heif->build();

@@ -712,8 +712,9 @@ foreach (['heifdump.php', 'heiftree.php', 'heifitems.php', 'heifprops.php', 'hei
     list($code, $out, $errors) = sampleRun($script, ['-f', "$dataDir/truncated.heic"]);
     check("$script truncated.heic", [1, [], 0], [$code, $errors, strpos($out, 'ERROR: ')]);
 }
-list($code, $out, $errors) = sampleRun('heiffromhevc.php', ['-f', "$dataDir/truncated.heic"]);
-check('heiffromhevc.php not HEVC', [1, [], 0], [$code, $errors, strpos($out, 'ERROR: ')]);
+list($code, $out, $err) = runPHP(["$root/sample/heiffromhevc.php", '-f', "$dataDir/truncated.heic"]);
+check('heiffromhevc.php not HEVC', [1, '', [], 0],
+      [$code, $out, phpErrors($err), strpos($err, 'ERROR: heiffromhevc: ')]);
 
 list($code, $out, $errors) = sampleRun('heifprops.php', ['-f', "$dataDir/single.heic", '-i', '2', '-t']);
 check('select property 2', [0, "ispe  index:2\n", []], [$code, $out, $errors]);
