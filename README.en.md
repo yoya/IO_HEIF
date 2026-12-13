@@ -119,6 +119,7 @@ file_put_contents('output.hevc', ob_get_clean());
 # Known limitations
 
 - The limitations of IO_ISOBMFF apply as they are (see "Known limitations" in the IO_ISOBMFF README).
+- This writer needs VPS, SPS and PPS to create a HEIC. If the input lacks a parameter set, `fromHEVC()` throws an exception naming the missing type.
 - `fromHEVC()` uses only one NAL unit, the first IDR one. Pictures split into several slices, SEI and so on are not included.
 - `toHEVC()` can extract only items that have an hvcC. Derived image items such as grid cannot be extracted (specify the original tile items).
 

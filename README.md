@@ -121,6 +121,7 @@ file_put_contents('output.hevc', ob_get_clean());
 # 既知の制限
 
 - IO_ISOBMFF の制限をそのまま受け継ぐ (IO_ISOBMFF の README の「既知の制限」を参照)。
+- この実装では、HEIC の生成に VPS、SPS、PPS が必要です。いずれかが入力にない場合、`fromHEVC()` は欠けている種類を示す例外を投げます。
 - `fromHEVC()` は最初の IDR の NAL ユニット 1 つだけを使う。複数のスライスに分かれたピクチャや、SEI などは入らない。
 - `toHEVC()` は hvcC を持つ item だけを取り出せる。grid などの派生画像の item は取り出せない (元のタイルの item を指定する)。
 
