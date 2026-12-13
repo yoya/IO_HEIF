@@ -53,6 +53,7 @@ Warning:
 
 item を指定しないと item の一覧を出します。`-i <item_id>` で item ID を、`-r` で役割を指定すると、その item を HEVC のバイトストリーム (hvcC の VPS/SPS/PPS と、mdat のデータ) で出します。
 `-r` には `master` (`primary`, `pitm`)、`thumbnail` (`thmb`)、`aux` (`auxl`, `auxiliary`。`-u <urn>` で auxC の種類を指定) が使えます。
+抽出に失敗すると、標準出力には何も書かず、標準エラーに原因を出して終了コード 1 を返します。
 
 ```
 % php vendor/yoya/io_heif/sample/heiftohevc.php -f output.heic

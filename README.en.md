@@ -51,6 +51,7 @@ Warning:
 
 Without an item, it lists the items. With an item ID (`-i <item_id>`) or a role (`-r`), it writes that item as an HEVC byte stream (the VPS/SPS/PPS of hvcC and the mdat data).
 `-r` accepts `master` (`primary`, `pitm`), `thumbnail` (`thmb`) and `aux` (`auxl`, `auxiliary`; give the auxC type with `-u <urn>`).
+If extraction fails, the command leaves standard output empty, writes the error to standard error and exits with status 1.
 
 ```
 % php vendor/yoya/io_heif/sample/heiftohevc.php -f output.heic

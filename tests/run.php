@@ -697,9 +697,18 @@ foreach ([[['-r', 'thumbnail'], ['RoleType' => 'thumbnail']], [['-i', '3'], ['It
     check('heiftohevc.php '.implode(' ', $run[0]), [0, [], bin2hex(toHEVC(file_get_contents("$dataDir/multi.heic"), $run[1]))],
           [$code, $errors, bin2hex($out)]);
 }
-list($code, $out, $errors) = sampleRun('heiftohevc.php', ['-f', "$dataDir/multi.heic", '-r', 'aux']);
-check('heiftohevc.php -r aux without urn', [1, [], 0], [$code, $errors, strpos($out, 'ERROR: heiftohevc: ')]);
-foreach (['heifdump.php', 'heiftree.php', 'heifitems.php', 'heifprops.php', 'heifrebuild.php', 'heiftohevc.php'] as $script) {
+// Diagnostics must not become part of a redirected HEVC stream.
+function checkExtractionError($name, $args, $message) {
+    global $root;
+    list($code, $out, $err) = runPHP(array_merge(["$root/sample/heiftohevc.php"], $args));
+    check($name, [1, '', [], true, true],
+          [$code, $out, phpErrors($err), strpos($err, 'ERROR: heiftohevc: ') !== false,
+           strpos($err, $message) !== false]);
+}
+checkExtractionError('heiftohevc.php -r aux without urn', ['-f', "$dataDir/multi.heic", '-r', 'aux'],
+                     'toHEVC: auxiliary need to specify urn');
+checkExtractionError('heiftohevc.php truncated.heic', ['-f', "$dataDir/truncated.heic"], 'parseBox:');
+foreach (['heifdump.php', 'heiftree.php', 'heifitems.php', 'heifprops.php', 'heifrebuild.php'] as $script) {
     list($code, $out, $errors) = sampleRun($script, ['-f', "$dataDir/truncated.heic"]);
     check("$script truncated.heic", [1, [], 0], [$code, $errors, strpos($out, 'ERROR: ')]);
 }
@@ -742,6 +751,13 @@ foreach ([["\0\0", 2, 'incomplete NAL length'], [pack('N', 6).'AB', 6, 'invalid 
         $message = $e->getMessage();
     }
     check("reject $error before output", ["toHEVC: $error", ''], [$message, ob_get_clean()]);
+    $file = tempnam(sys_get_temp_dir(), 'io_heif_');
+    try {
+        file_put_contents($file, $data);
+        checkExtractionError("heiftohevc.php $error", ['-f', $file, '-i', '1'], "toHEVC: $error");
+    } finally {
+        unlink($file);
+    }
 }
 
 echo "passed: $passed, failed: $failed".PHP_EOL;
