@@ -6,7 +6,7 @@ HEIF (HEIC) のバイナリを解釈・編集し、HEVC と相互変換する PH
 
 IO_HEIF に依存するライブラリは無い (`../IO_*/composer.json` と require を grep して確認)。
 逆に IO_HEIF は IO_ISOBMFF の内部 (`boxTree`, `_isobmffData`, box の連想配列のキー、mdat の `_mdatId` / `_offsetRelative`) と、IO_HEVC の NAL・SPS のプロパティを直接使っている。
-HEIF の不具合が IO_ISOBMFF や IO_HEVC 側にあるときは、そちらの CLAUDE.md に従って直す。
+HEIF の不具合が IO_ISOBMFF や IO_HEVC 側にあるときは、そちらの AGENTS.md に従って直す。
 
 - 既存の挙動を変える修正は、依存側 (`../IO_*`) での使われ方を grep で確かめてから行う。
 - 明らかなバグ修正以外で挙動が変わるもの (`fromHEVC()` が作る box の構成、`toHEVC()` の出力、`getHEVCBuildInfo()` の返り値の形、サンプルのオプションなど) は、メジャーバージョンを上げて扱う。
